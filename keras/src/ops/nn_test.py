@@ -1679,6 +1679,29 @@ class NNOpsCorrectnessTest(testing.TestCase):
             [-0.63212055, 0.0, 1.0, 2.0, 3.0],
         )
 
+    @pytest.mark.skipif(
+        backend.backend() == "numpy", reason="Numpy has no gradients."
+    )
+    def test_celu_gradient_at_zero(self):
+        x = ops.convert_to_tensor(np.array([-1.0, 0.0, 1.0], dtype="float32"))
+        grads = self._celu_grad(x)
+        self.assertAllClose(grads, [np.exp(-1.0), 1.0, 1.0])
+
+    def _celu_grad(self, x):
+        if backend.backend() == "tensorflow":
+            import tensorflow as tf
+
+            with tf.GradientTape() as tape:
+                tape.watch(x)
+                y = knn.celu(x)
+            return tape.gradient(y, x)
+        elif backend.backend() == "jax":
+            return jax.grad(lambda t: ops.sum(knn.celu(t)))(x)
+        else:
+            x = x.clone().requires_grad_(True)
+            knn.celu(x).sum().backward()
+            return x.grad
+
     def test_glu(self):
         x = np.array([-1, 0, 1, 2, 3, 4], dtype=np.float32)
         self.assertAllClose(

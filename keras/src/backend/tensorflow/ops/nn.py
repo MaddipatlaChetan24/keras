@@ -173,9 +173,9 @@ def gelu(x, approximate=True):
 
 
 def celu(x, alpha=1.0):
-    return tf.maximum(x, 0.0) + alpha * tf.math.expm1(
-        tf.minimum(x, 0.0) / alpha
-    )
+    # `tf.where` keeps the gradient at `x == 0` equal to 1, whereas summing
+    # `tf.maximum` and `tf.minimum` terms counts it twice.
+    return tf.where(x > 0, x, alpha * tf.math.expm1(tf.minimum(x, 0.0) / alpha))
 
 
 def glu(x, axis=-1):
