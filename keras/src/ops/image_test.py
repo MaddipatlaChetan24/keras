@@ -2127,6 +2127,39 @@ class ImageOpsCorrectnessTest(testing.TestCase):
         ):
             kimage.resize(x, size=invalid_size)
 
+    @parameterized.named_parameters(
+        named_product(fill_mode=["constant", "nearest", "reflect"])
+    )
+    @pytest.mark.skipif(
+        backend.backend() != "tensorflow",
+        reason="Only the TensorFlow backend uses a custom image gradient.",
+    )
+    def test_affine_transform_input_gradient(self, fill_mode):
+        import tensorflow as tf
+
+        rng = np.random.RandomState(0)
+        x = rng.normal(size=(1, 6, 6, 2)).astype("float32")
+        other = rng.normal(size=(1, 6, 6, 2)).astype("float32")
+        weights = rng.normal(size=(1, 6, 6, 2)).astype("float32")
+        rotation = np.array([[0.9, -0.4, 0.3, 0.4, 0.9, -0.2, 0.0, 0.0]])
+        rotation = rotation.astype("float32")
+
+        def transform(images):
+            return kimage.affine_transform(
+                images, rotation, fill_mode=fill_mode, fill_value=0.0
+            )
+
+        variable = tf.Variable(x)
+        with tf.GradientTape() as tape:
+            loss = tf.reduce_sum(transform(variable) * weights)
+        gradient = tape.gradient(loss, variable)
+        # The transform is linear in the image, so the gradient is the
+        # transpose of the sampling: <A x, w> = <x, A^T w> for any `other`.
+        expected = tf.reduce_sum(transform(other) * weights)
+        self.assertAllClose(
+            tf.reduce_sum(gradient * other), expected, atol=1e-4
+        )
+
     def test_affine_transform_does_not_mutate_transform(self):
         x = np.random.uniform(size=(2, 10, 10, 3)).astype("float32")
         transform_values = np.random.uniform(size=(2, 8)).astype("float32")

@@ -345,6 +345,40 @@ def resize(
     return resized
 
 
+AFFINE_TRANSFORM_ORDERS = {"nearest": 0, "bilinear": 1}
+
+
+def _affine_transform_gather(images, transform, order, fill_mode, fill_value):
+    """Differentiable gather-based equivalent of `affine_transform`."""
+    shape = tf.shape(images)
+    h, w, c = tf.meshgrid(
+        tf.range(shape[1]),
+        tf.range(shape[2]),
+        tf.range(shape[3]),
+        indexing="ij",
+    )
+    h, w, c = (tf.cast(v, tf.float32) for v in (h, w, c))
+
+    def sample(args):
+        image, t = args
+        a0, a1, a2, b0, b1, b2, c0, c1 = tf.unstack(t)
+        coordinates = tf.stack(
+            [
+                h * b1 + w * b0 + c * c0 + b2,
+                h * a1 + w * a0 + c * c1 + a2,
+                c,
+            ]
+        )
+        if order == 0:
+            # Round half up, as the transform op does.
+            coordinates = tf.floor(coordinates + 0.5)
+        return map_coordinates(image, coordinates, order, fill_mode, fill_value)
+
+    return tf.map_fn(
+        sample, (images, transform), fn_output_signature=images.dtype
+    )
+
+
 def affine_transform(
     images,
     transform,
@@ -393,14 +427,43 @@ def affine_transform(
     if data_format == "channels_first":
         images = tf.transpose(images, (0, 2, 3, 1))
 
-    affined = tf.raw_ops.ImageProjectiveTransformV3(
-        images=images,
-        transforms=tf.cast(transform, dtype=tf.float32),
-        output_shape=tf.shape(images)[1:-1],
-        fill_value=fill_value,
-        interpolation=interpolation.upper(),
-        fill_mode=fill_mode.upper(),
-    )
+    transform = tf.cast(transform, dtype=tf.float32)
+
+    def _transform(images, transform):
+        return tf.raw_ops.ImageProjectiveTransformV3(
+            images=images,
+            transforms=transform,
+            output_shape=tf.shape(images)[1:-1],
+            fill_value=fill_value,
+            interpolation=interpolation.upper(),
+            fill_mode=fill_mode.upper(),
+        )
+
+    if tf.as_dtype(images.dtype).is_floating and fill_mode != "wrap":
+        # The registered gradient of `ImageProjectiveTransformV3` applies the
+        # inverse transform to the upstream gradient. That is only exact for
+        # integer translations, so use the gradient of the sampling instead.
+        # The "wrap" mode is left out: its output differs from the gather
+        # based sampling.
+        @tf.custom_gradient
+        def _transform_with_gradient(images, transform):
+            def grad(upstream):
+                with tf.GradientTape() as tape:
+                    tape.watch(images)
+                    sampled = _affine_transform_gather(
+                        images,
+                        transform,
+                        AFFINE_TRANSFORM_ORDERS[interpolation],
+                        fill_mode,
+                        fill_value,
+                    )
+                return tape.gradient(sampled, images, upstream), None
+
+            return _transform(images, transform), grad
+
+        affined = _transform_with_gradient(images, transform)
+    else:
+        affined = _transform(images, transform)
     affined = tf.ensure_shape(affined, images.shape)
 
     if data_format == "channels_first":
