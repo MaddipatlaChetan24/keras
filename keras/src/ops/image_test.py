@@ -969,6 +969,35 @@ class ImageOpsStaticShapeTest(testing.TestCase):
         )
         self.assertEqual(out.shape, coordinates.shape[1:])
 
+    def test_map_coordinates_nearest_rounds_half_up(self):
+        image = np.arange(6, dtype="float32")
+        coordinates = np.array([[0.5, 1.5, 2.5, 3.5, 4.5]], dtype="float32")
+        expected = scipy.ndimage.map_coordinates(
+            image, coordinates, order=0, mode="nearest"
+        )
+        out = kimage.map_coordinates(
+            image, coordinates, order=0, fill_mode="nearest"
+        )
+        self.assertAllClose(out, expected)
+
+    def test_affine_transform_nearest_rounds_half_up(self):
+        images = np.arange(48, dtype="float32").reshape((1, 6, 8, 1))
+        transform = np.array([1.5, 0, 0, 0, 1.5, 0, 0, 0], dtype="float32")
+        out = kimage.affine_transform(
+            images, transform, interpolation="nearest", fill_value=-1
+        )
+        coordinates = np.stack(
+            np.meshgrid(np.arange(6), np.arange(8), indexing="ij")
+        )
+        expected = scipy.ndimage.map_coordinates(
+            images[0, ..., 0],
+            coordinates * 1.5,
+            order=0,
+            mode="constant",
+            cval=-1,
+        )
+        self.assertAllClose(out[0, ..., 0], expected)
+
     def test_map_coordinates_manual_cast(self):
         image_uint8 = tf.ones((1, 1, 3), dtype=tf.uint8)
         coordinates = tf.convert_to_tensor([-1.0, 0.0, 0.0])[..., None, None]

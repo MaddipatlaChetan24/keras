@@ -796,7 +796,7 @@ def _is_integer(a):
 
 def _nearest_indices_and_weights(coordinate):
     coordinate = (
-        coordinate if _is_integer(coordinate) else torch.round(coordinate)
+        coordinate if _is_integer(coordinate) else torch.floor(coordinate + 0.5)
     )
     index = coordinate.to(torch.int32)
     return [(index, 1)]
