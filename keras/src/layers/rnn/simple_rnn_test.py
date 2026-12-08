@@ -1,11 +1,12 @@
 import numpy as np
+from absl.testing import parameterized
 
 from keras.src import initializers
 from keras.src import layers
 from keras.src import testing
 
 
-class SimpleRNNTest(testing.TestCase):
+class SimpleRNNTest(testing.TestCase, parameterized.TestCase):
     def test_basics(self):
         self.run_layer_test(
             layers.SimpleRNN,
@@ -320,6 +321,29 @@ class SimpleRNNTest(testing.TestCase):
             tpu_atol=1e-3,
             tpu_rtol=1e-3,
         )
+
+    @parameterized.named_parameters(
+        ("forward", False),
+        ("go_backwards", True),
+    )
+    def test_unroll_matches_rolled_with_mask(self, go_backwards):
+        sequence = np.random.RandomState(0).rand(2, 5, 3).astype("float32")
+        mask = np.array([[1, 1, 1, 0, 0], [1, 0, 1, 1, 1]], dtype="bool")
+        for zero_output_for_mask in (False, True):
+            outputs = []
+            for unroll in (False, True):
+                layer = layers.SimpleRNN(
+                    2,
+                    kernel_initializer=initializers.Constant(0.3),
+                    recurrent_initializer=initializers.Constant(0.3),
+                    bias_initializer=initializers.Constant(0.1),
+                    return_sequences=True,
+                    go_backwards=go_backwards,
+                    unroll=unroll,
+                    zero_output_for_mask=zero_output_for_mask,
+                )
+                outputs.append(layer(sequence, mask=mask))
+            self.assertAllClose(outputs[0], outputs[1])
 
     def test_numpy_integer_units(self):
         layer = layers.SimpleRNN(np.int64(3))

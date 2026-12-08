@@ -92,7 +92,7 @@ def rnn(
         if mask is not None:
             mask_list = torch.unbind(mask)
             if go_backwards:
-                mask_list = torch.flip(mask_list, dims=mask_list.shape)
+                mask_list = mask_list[::-1]
 
             for i in range(time_steps):
                 inp = _get_input_tensor(i)
@@ -138,8 +138,13 @@ def rnn(
                     last_output,
                     torch.zeros_like(last_output),
                 )
+                output_masks = (
+                    mask_list if return_all_outputs else mask_list[-1:]
+                )
                 outputs = torch.where(
-                    _expand_mask(mask, outputs, fixed_dim=2),
+                    _expand_mask(
+                        torch.stack(output_masks), outputs, fixed_dim=2
+                    ),
                     outputs,
                     torch.zeros_like(outputs),
                 )

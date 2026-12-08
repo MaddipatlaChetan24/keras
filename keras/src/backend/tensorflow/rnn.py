@@ -206,8 +206,11 @@ def rnn(
                     last_output,
                     tf.zeros_like(last_output),
                 )
+                output_masks = (
+                    mask_list if return_all_outputs else mask_list[-1:]
+                )
                 outputs = tf.where(
-                    _expand_mask(mask, outputs, fixed_dim=2),
+                    _expand_mask(tf.stack(output_masks), outputs, fixed_dim=2),
                     outputs,
                     tf.zeros_like(outputs),
                 )

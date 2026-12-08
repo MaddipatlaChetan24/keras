@@ -126,6 +126,21 @@ def rnn(
             new_states = successive_states[-1]
             outputs = np.stack(successive_outputs)
 
+            if zero_output_for_mask:
+                last_output = np.where(
+                    _expand_mask(mask_list[-1], last_output),
+                    last_output,
+                    np.zeros_like(last_output),
+                )
+                output_masks = (
+                    mask_list if return_all_outputs else mask_list[-1:]
+                )
+                outputs = np.where(
+                    _expand_mask(np.stack(output_masks), outputs, fixed_dim=2),
+                    outputs,
+                    np.zeros_like(outputs),
+                )
+
         else:  # mask is None
             for i in range(time_steps):
                 inp = _get_input_tensor(i)
