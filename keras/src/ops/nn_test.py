@@ -3113,6 +3113,36 @@ class NNOpsCorrectnessTest(testing.TestCase):
         )
 
     @parameterized.named_parameters(
+        ("gqa", 4, 2, 3),
+        ("mqa", 4, 1, 3),
+    )
+    @pytest.mark.skipif(
+        backend.backend() == "numpy",
+        reason="The NumPy backend does not support grouped key/value heads.",
+    )
+    def test_dot_product_attention_grouped_key_value_heads(
+        self, num_query_heads, num_kv_heads, value_depth
+    ):
+        rng = np.random.RandomState(0)
+        query = rng.randn(2, 6, num_query_heads, 3).astype("float32")
+        key = rng.randn(2, 5, num_kv_heads, 3).astype("float32")
+        value = rng.randn(2, 5, num_kv_heads, value_depth).astype("float32")
+        mask = rng.rand(2, 1, 6, 5) > 0.3
+        mask[..., 0] = True
+
+        outputs = knn.dot_product_attention(query, key, value, mask=mask)
+
+        groups = num_query_heads // num_kv_heads
+        expected = _dot_product_attention(
+            query,
+            np.repeat(key, groups, axis=2),
+            np.repeat(value, groups, axis=2),
+            mask=mask,
+        )
+        self.assertEqual(outputs.shape, (2, 6, num_query_heads, value_depth))
+        self.assertAllClose(outputs, expected, atol=1e-5)
+
+    @parameterized.named_parameters(
         named_product(flash_attention=(False, True))
     )
     def test_dot_product_attention_causal_different_lengths(
