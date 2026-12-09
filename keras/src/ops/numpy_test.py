@@ -6608,6 +6608,14 @@ class NumpyOneInputOpsCorrectnessTest(testing.TestCase):
         self.assertAllClose(knp.hstack([x, y]), np.hstack([x, y]))
         self.assertAllClose(knp.Hstack()([x, y]), np.hstack([x, y]))
 
+        x = np.array([1, 2, 3])
+        y = np.array([4, 5])
+        self.assertAllClose(knp.hstack([x, y]), np.hstack([x, y]))
+
+        x = np.array(1.0)
+        y = np.array(2.0)
+        self.assertAllClose(knp.hstack([x, y]), np.hstack([x, y]))
+
     def test_column_stack(self):
         x = np.array([1, 2, 3])
         y = np.array([4, 5, 6])
@@ -7776,6 +7784,18 @@ class NumpyOneInputOpsCorrectnessTest(testing.TestCase):
         y = np.array([[4, 5, 6], [6, 5, 4]])
         self.assertAllClose(knp.vstack([x, y]), np.vstack([x, y]))
         self.assertAllClose(knp.Vstack()([x, y]), np.vstack([x, y]))
+
+        x = np.array([1, 2, 3])
+        y = np.array([4, 5, 6])
+        self.assertAllClose(knp.vstack([x, y]), np.vstack([x, y]))
+
+        x = np.array([1, 2, 3])
+        y = np.array([[4, 5, 6], [7, 8, 9]])
+        self.assertAllClose(knp.vstack([x, y]), np.vstack([x, y]))
+
+        x = np.array(1.0)
+        y = np.array(2.0)
+        self.assertAllClose(knp.vstack([x, y]), np.vstack([x, y]))
 
     @parameterized.named_parameters(named_product(BACKEND_AGNOSTIC_OPS))
     def test_dstack(self, backend_agnostic_ops):

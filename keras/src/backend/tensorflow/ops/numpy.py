@@ -1717,6 +1717,8 @@ def hstack(xs):
     if len(dtype_set) > 1:
         dtype = dtypes.result_type(*dtype_set)
         xs = tree.map_structure(lambda x: convert_to_tensor(x, dtype), xs)
+    xs = [convert_to_tensor(x) for x in xs]
+    xs = [tf.reshape(x, (1,)) if len(x.shape) == 0 else x for x in xs]
     if len(xs[0].shape) == 1:
         return tf.concat(xs, axis=0)
     return tf.concat(xs, axis=1)
@@ -3271,6 +3273,15 @@ def vstack(xs):
     if len(dtype_set) > 1:
         dtype = dtypes.result_type(*dtype_set)
         xs = tree.map_structure(lambda x: convert_to_tensor(x, dtype), xs)
+    xs = [convert_to_tensor(x) for x in xs]
+    xs = [
+        tf.reshape(x, (1, 1))
+        if len(x.shape) == 0
+        else tf.expand_dims(x, axis=0)
+        if len(x.shape) == 1
+        else x
+        for x in xs
+    ]
     return tf.concat(xs, axis=0)
 
 
