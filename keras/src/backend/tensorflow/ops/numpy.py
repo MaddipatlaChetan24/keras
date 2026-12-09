@@ -256,6 +256,13 @@ def bincount(x, weights=None, minlength=0, sparse=False):
 
 @functools.lru_cache(512)
 def _normalize_einsum_subscripts(subscripts):
+    if "->" not in subscripts and "..." in subscripts:
+        # `tf.einsum` can't infer the output of an implicit-mode equation
+        # that has an ellipsis. As in NumPy, it is the broadcast dimensions
+        # followed by the labels that appear once, in alphabetical order.
+        labels = [c for c in subscripts if c in string.ascii_letters]
+        once = sorted({c for c in labels if labels.count(c) == 1})
+        subscripts += "->..." + "".join(once)
     # string.ascii_letters
     mapping = {}
     normalized_subscripts = ""

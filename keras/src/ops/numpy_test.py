@@ -4060,6 +4060,19 @@ class NumpyTwoInputOpsCorrectnessTest(testing.TestCase):
         )
         self.assertAllClose(knp.einsum(",ijk", 5, y), np.einsum(",ijk", 5, y))
 
+        # Implicit output with an ellipsis.
+        a = np.arange(24).reshape([2, 3, 4]).astype("float32")
+        b = np.arange(16).reshape([2, 4, 2]).astype("float32")
+        for subscripts, operands in [
+            ("...ij,...jk", (a, b)),
+            ("...ij,...kj", (a, b.transpose(0, 2, 1))),
+            ("...i,...i", (a, a)),
+        ]:
+            self.assertAllClose(
+                knp.einsum(subscripts, *operands),
+                np.einsum(subscripts, *operands),
+            )
+
         self.assertAllClose(
             knp.Einsum("ijk,lkj->il")(x, y),
             np.einsum("ijk,lkj->il", x, y),
