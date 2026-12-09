@@ -1865,7 +1865,7 @@ def dot_product_attention(
 
     # Fallback to custom XLA implementation
     # This is the reference implementation from jax.nn.dot_product_attention
-    output_shape = query.shape
+    output_shape = (*query.shape[:-1], value.shape[-1])
     _, _, K, H = key.shape
     scale = (1.0 / jnp.sqrt(H)) if scale is None else scale
 
