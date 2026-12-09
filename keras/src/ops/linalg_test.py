@@ -628,6 +628,17 @@ class LinalgOpsCorrectnessTest(testing.TestCase):
         )
         self.assertAllClose(output, expected_result, atol=1e-5)
 
+    @parameterized.named_parameters(
+        named_product(ndim=[3, 4], keepdims=[False, True])
+    )
+    def test_norm_nd_without_axis(self, ndim, keepdims):
+        x = np.random.random((2, 3, 4, 5)[:ndim]).astype("float32")
+        output = linalg.norm(x, keepdims=keepdims)
+        expected_result = np.linalg.norm(x.reshape(-1))
+        if keepdims:
+            expected_result = expected_result.reshape((1,) * ndim)
+        self.assertAllClose(output, expected_result, atol=1e-5)
+
     def test_qr(self):
         x = np.random.random((4, 5))
         q, r = linalg.qr(x, mode="reduced")

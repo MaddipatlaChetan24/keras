@@ -53,6 +53,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
     x_shape = x.shape
     ndim = x_shape.rank
 
+    flatten = axis is None and ord is None
     if axis is None:
         axis = tuple(range(ndim))
     elif isinstance(axis, int):
@@ -66,6 +67,12 @@ def norm(x, ord=None, axis=None, keepdims=False):
     num_axes = 1 if isinstance(axis, int) else len(axis)
 
     x = cast(x, dtypes.promote_to_float_dtype(x.dtype))
+
+    if flatten:
+        # 2-norm of the flattened input, whatever its rank.
+        return tf.sqrt(
+            tf.reduce_sum(x * tf.math.conj(x), axis=axis, keepdims=keepdims)
+        )
 
     # Ref: jax.numpy.linalg.norm
     if num_axes == 1:
