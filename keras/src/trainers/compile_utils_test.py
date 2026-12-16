@@ -693,6 +693,20 @@ class TestCompileLoss(testing.TestCase):
         self.assertEqual(a_loss_mean.result(), 4)
         self.assertEqual(b_loss_mean.result(), 4)
 
+    @parameterized.named_parameters(
+        ("list_weights", [1.0, 0.0]),
+        ("dict_weights", {"a": 1.0, "b": 0.0}),
+    )
+    def test_single_loss_with_per_output_weights(self, loss_weights):
+        y_true = [np.array([1.0, 2.0]), np.array([1.0, 2.0])]
+        y_pred = [np.array([3.0, 4.0]), np.array([1.0, 2.0])]
+        compile_loss = CompileLoss(
+            loss="mse", output_names=["a", "b"], loss_weights=loss_weights
+        )
+        compile_loss.build(y_true, y_pred)
+        value = compile_loss(y_true, y_pred)
+        self.assertAllClose(value, 4.0)
+
     def test_struct_loss_invalid_weights(self):
         y_true = {
             "a": {

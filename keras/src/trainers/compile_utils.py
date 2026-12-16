@@ -614,6 +614,19 @@ class CompileLoss(losses_module.Loss):
                     f"found loss.keys()={list(self._user_loss.keys())}"
                 )
 
+        if (
+            loss_weights is not None
+            and tree.is_nested(loss_weights)
+            and not tree.is_nested(loss)
+        ):
+            # A single loss is applied to every output, so give it the
+            # structure of the outputs before pairing it with the weights.
+            if isinstance(loss_weights, dict) and not isinstance(y_pred, dict):
+                loss_weights = [
+                    loss_weights[name] for name in flat_output_names
+                ]
+            loss = tree.map_structure(lambda _: loss, y_pred)
+
         # Pytree leaf container
         class WeightedLoss:
             def __new__(cls, loss, weight):
